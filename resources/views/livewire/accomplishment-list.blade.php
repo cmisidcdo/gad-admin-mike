@@ -104,7 +104,7 @@
                         </div>
 
                         @if ($report->reviewer_attachment)
-                        <a class="attach-chip" target="_blank" href="{{ asset('storage/' . $report->reviewer_attachment) }}"><i class="bi bi-download me-1"></i>Reviewer's Attachment</a>
+                        <a class="attach-chip" target="_blank" href="{{ route('gad.attachment', ['path' => $report->reviewer_attachment]) }}"><i class="bi bi-download me-1"></i>Reviewer's Attachment</a>
                         @else
                         <div class="text-danger" style="font-size:10px"><i class="bi bi-exclamation-lg"></i> No Reviewer's Attachment</div>
                         @endif

@@ -51,7 +51,7 @@
                 <div class="mt-4">
                     <span class="gad-label">Attachment of AR</span>
                     @if ($report->ar_attachment)
-                    <a class="ms-1" target="_blank" href="{{ asset('storage/' . $report->ar_attachment) }}" style="font-size:11px"><i class="bi bi-paperclip"></i> View AR</a>
+                    <a class="ms-1" target="_blank" href="{{ route('gad.attachment', ['path' => $report->ar_attachment]) }}" style="font-size:11px"><i class="bi bi-paperclip"></i> View AR</a>
                     @elseif ($this->canEdit())
                     <a href="#" class="ms-1 fst-italic text-danger" style="font-size:11px" wire:click.prevent="$set('showAr', true)">Click here to attach AR</a>
                     @else
@@ -462,7 +462,7 @@
                     <tr><td class="fw-bold" style="width:32%;background:#f6f9ff">{{ $label }}</td><td>{{ $value ?: '-' }}</td></tr>
                     @endforeach
                     @if ($detailEntry->attachment)
-                    <tr><td class="fw-bold" style="background:#f6f9ff">Attachment</td><td><a target="_blank" href="{{ asset('storage/' . $detailEntry->attachment) }}">View attachment</a></td></tr>
+                    <tr><td class="fw-bold" style="background:#f6f9ff">Attachment</td><td><a target="_blank" href="{{ route('gad.attachment', ['path' => $detailEntry->attachment]) }}">View attachment</a></td></tr>
                     @endif
                 </table>
             </div>

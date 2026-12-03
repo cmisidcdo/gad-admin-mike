@@ -57,7 +57,7 @@
                     <a href="#" class="ms-1 text-danger" style="font-size:11px" wire:click.prevent="detachAr" wire:confirm="Detach this Accomplishment Report?">Detach</a>
                     @endif
                     @elseif ($plan->ar_attachment)
-                    <a class="ms-1" target="_blank" href="{{ asset('storage/' . $plan->ar_attachment) }}" style="font-size:11px"><i class="bi bi-paperclip"></i> View AR</a>
+                    <a class="ms-1" target="_blank" href="{{ route('gad.attachment', ['path' => $plan->ar_attachment]) }}" style="font-size:11px"><i class="bi bi-paperclip"></i> View AR</a>
                     @elseif ($this->canEdit())
                     <a href="#" class="ms-1 fst-italic text-danger" style="font-size:11px" wire:click.prevent="openAr">Click here to attach AR</a>
                     @else
@@ -255,8 +255,8 @@
         </button>
         @if ($openForm === 'attributed')
         <div class="form-panel form-grid">
-            <div class="row g-2">
-                <div class="col-2"><label>PPA Sectors <span class="req">*</span></label>
+            <div class="row g-3">
+                <div class="col-md-2"><label>PPA Sectors <span class="req">*</span></label>
                     <div class="gad-multiselect" x-data="{ open: false }" @click.outside="open = false">
                         <button type="button" class="gad-select gad-multiselect-btn" style="{{ $field('attr.ppa_sector') }}" @click="open = !open">
                             <span class="text-truncate" x-text="($wire.attr.ppa_sector && $wire.attr.ppa_sector.length) ? $wire.attr.ppa_sector.join(', ') : 'Select...'"></span>
@@ -272,22 +272,22 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-4"><label>Title of LGU Program or Project <span class="req">*</span></label>
+                <div class="col-md-3"><label>Title of LGU Program or Project <span class="req">*</span></label>
                     <input class="gad-input" style="{{ $field('attr.title') }}" placeholder="Enter Text..." wire:model="attr.title"></div>
-                <div class="col-2"><label>Checklist <span class="req">*</span></label>
+                <div class="col-md-3"><label>Checklist <span class="req">*</span></label>
                     <select class="gad-select" style="{{ $field('attr.checklist') }}" wire:model="attr.checklist">
                         <option value="">Select...</option>
                         @foreach ($cfg['checklists'] as $o)<option>{{ $o }}</option>@endforeach
                     </select></div>
-                <div class="col-2"><label>HGDG Design/ Funding Facility Generic Checklist Score</label>
-                    <input type="number" step="0.01" min="0" max="20" class="gad-input" style="{{ $field('attr.hgdg_score') }}" wire:model="attr.hgdg_score"></div>
-                <div class="col-2"><label>Total Annual Program/ Project Budget</label>
-                    <input type="text" inputmode="decimal" autocomplete="off" class="gad-input money-input" style="{{ $field('attr.total_annual_budget') }}" wire:model="attr.total_annual_budget"></div>
+                <div class="col-md-2"><label>HGDG Design/ Funding Facility Generic Checklist Score</label>
+                    <input type="number" step="0.01" min="0" max="20" class="gad-input" placeholder="0 - 20" style="{{ $field('attr.hgdg_score') }}" wire:model="attr.hgdg_score"></div>
+                <div class="col-md-2"><label>Total Annual Program/ Project Budget</label>
+                    <input type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" class="gad-input money-input" style="{{ $field('attr.total_annual_budget') }}" wire:model="attr.total_annual_budget"></div>
             </div>
             @if ($errors->hasAny(array_map(fn($k) => "attr.$k", array_keys($attr))))
-            <div class="error-text mt-1">Please complete the required fields (HGDG score is 0-20).</div>
+            <div class="error-text mt-2">Please complete the required fields (HGDG score is 0-20).</div>
             @endif
-            <div class="text-end mt-1">
+            <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
                 <button class="btn-xs clear lg" wire:click="clearAttr"><i class="bi bi-x-circle"></i> Clear</button>
                 <button class="btn-xs save lg" wire:click="saveAttr" wire:loading.attr="disabled"><i class="bi bi-floppy"></i> {{ $attrId ? 'Update' : 'Save' }}</button>
             </div>
@@ -602,7 +602,7 @@
                     <tr><td class="fw-bold" style="width:32%;background:#f6f9ff">{{ $label }}</td><td>{{ $value ?: '-' }}</td></tr>
                     @endforeach
                     @if ($detailEntry->attachment)
-                    <tr><td class="fw-bold" style="background:#f6f9ff">Attachment</td><td><a target="_blank" href="{{ asset('storage/' . $detailEntry->attachment) }}">View attachment</a></td></tr>
+                    <tr><td class="fw-bold" style="background:#f6f9ff">Attachment</td><td><a target="_blank" href="{{ route('gad.attachment', ['path' => $detailEntry->attachment]) }}">View attachment</a></td></tr>
                     @endif
                 </table>
             </div>

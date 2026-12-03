@@ -842,3 +842,19 @@ body.gad-mini .gad-main {
     cursor: pointer;
     accent-color: var(--gad-primary);
 }
+
+/* ---- Attributed Program Form grid alignment ---- */
+.form-grid .row > [class*="col-"] {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+}
+.form-grid .row .gad-input,
+.form-grid .row .gad-select,
+.form-grid .row textarea {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    min-height: 34px;
+}

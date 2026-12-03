@@ -108,6 +108,22 @@ Route::group(['middleware' => 'auth'], function () {
         }
         return \App\Services\GadExcelExportService::exportAccomplishment($report);
     })->name('accomplishment.excel');
+
+    // GAD Attachment Viewer (serves directly from storage/app/public without needing public/storage symlink)
+    Route::get('/gad-attachment/{path}', function (string $path) {
+        $path = ltrim(str_replace('\\', '/', $path), '/');
+
+        if (str_contains($path, '..') || !preg_match('#^(gad-plans|gad-accomplishments)/#', $path)) {
+            abort(404);
+        }
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        if (!$disk->exists($path)) {
+            abort(404);
+        }
+
+        return response()->file($disk->path($path));
+    })->where('path', '.*')->name('gad.attachment');
 });
 
 Livewire::setScriptRoute(function ($handle) {

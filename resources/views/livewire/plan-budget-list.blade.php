@@ -95,15 +95,15 @@
                             <button type="button" class="btn-xs delete" title="Detach AR" wire:click="detachAr({{ $plan->id }})" wire:confirm="Detach this Accomplishment Report from the plan?"><i class="bi bi-x-lg"></i></button>
                         </div>
                         @elseif ($plan->accomplishment_report)
-                        <a class="attach-chip mb-2" target="_blank" href="{{ asset('storage/' . $plan->accomplishment_report) }}"><i class="bi bi-eye me-1"></i>Accomplishment Report</a>
+                        <a class="attach-chip mb-2" target="_blank" href="{{ route('gad.attachment', ['path' => $plan->accomplishment_report]) }}"><i class="bi bi-eye me-1"></i>Accomplishment Report</a>
                         @elseif ($plan->ar_attachment)
-                        <a class="attach-chip mb-2" target="_blank" href="{{ asset('storage/' . $plan->ar_attachment) }}"><i class="bi bi-paperclip me-1"></i>AR attached</a>
+                        <a class="attach-chip mb-2" target="_blank" href="{{ route('gad.attachment', ['path' => $plan->ar_attachment]) }}"><i class="bi bi-paperclip me-1"></i>AR attached</a>
                         @else
                         <button type="button" class="attach-chip mb-2" style="background:#fff" wire:click="openAttach({{ $plan->id }})"><i class="bi bi-link-45deg me-1"></i>Click here to attach AR</button>
                         @endif
 
                         @if ($plan->reviewer_attachment)
-                        <a class="attach-chip" target="_blank" href="{{ asset('storage/' . $plan->reviewer_attachment) }}"><i class="bi bi-download me-1"></i>Reviewer's Attachment</a>
+                        <a class="attach-chip" target="_blank" href="{{ route('gad.attachment', ['path' => $plan->reviewer_attachment]) }}"><i class="bi bi-download me-1"></i>Reviewer's Attachment</a>
                         @else
                         <div class="text-danger" style="font-size:10px"><i class="bi bi-exclamation-lg"></i> No Reviewer's Attachment</div>
                         @endif
