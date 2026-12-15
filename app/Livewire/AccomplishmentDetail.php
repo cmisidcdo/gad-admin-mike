@@ -40,7 +40,7 @@ class AccomplishmentDetail extends Component
     public $attachType = null;
     public $attachId = null;
     public $file;
-    public $arFile;
+    public $selectedGpbId = '';
     public $showAr = false;
 
     // Field Remarks modal
@@ -133,13 +133,30 @@ class AccomplishmentDetail extends Component
         $this->refreshReport();
     }
 
-    /* AR attachment */
-    public function saveAr()
+    /* Linked GPB Plan */
+    public function openGpb()
     {
         $this->ensureEditable();
-        $this->validate(['arFile' => 'required|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:' . config('gad.upload_max_kb')]);
-        $this->report->update(['ar_attachment' => $this->arFile->store('gad-accomplishments/ar', 'public')]);
-        $this->reset(['arFile', 'showAr']);
+        $this->resetValidation();
+        $this->selectedGpbId = $this->report->attached_to_gpb_id ?? '';
+        $this->showAr = true;
+    }
+
+    public function saveGpb()
+    {
+        $this->ensureEditable();
+        $this->validate([
+            'selectedGpbId' => 'nullable|integer|exists:gad_plans,id',
+        ]);
+        $this->report->update(['attached_to_gpb_id' => $this->selectedGpbId ?: null]);
+        $this->reset(['selectedGpbId', 'showAr']);
+        $this->refreshReport();
+    }
+
+    public function detachGpb()
+    {
+        $this->ensureEditable();
+        $this->report->update(['attached_to_gpb_id' => null]);
         $this->refreshReport();
     }
 
@@ -344,9 +361,24 @@ class AccomplishmentDetail extends Component
             ->with('remarks')
             ->orderBy('id')->get();
 
+        $this->report->load('gpbPlan');
+
+        $availablePlans = $this->showAr
+            ? \App\Models\GadPlan::query()
+                ->when(
+                    $this->report->department_id !== null,
+                    fn ($q) => $q->where('department_id', $this->report->department_id),
+                    fn ($q) => $q->where('created_by', $this->report->created_by)
+                )
+                ->orderByDesc('year')
+                ->orderByDesc('id')
+                ->get()
+            : collect();
+
         return view('livewire.accomplishment-detail', [
             'entries' => $entries,
             'attributed' => $attributed,
+            'availablePlans' => $availablePlans,
             'detailEntry' => $this->detailsId ? GadAccomplishmentEntry::where('gad_accomplishment_id', $this->report->id)->find($this->detailsId) : null,
             'totalGad' => $this->report->total_gad_expenditure,
             'pct' => $this->report->gad_percentage,

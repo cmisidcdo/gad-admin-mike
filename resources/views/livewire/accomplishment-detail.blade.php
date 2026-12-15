@@ -49,13 +49,17 @@
             <div class="text-end">
                 <span class="badge-status {{ $statusClass }}">{{ strtoupper($report->status) }}</span>
                 <div class="mt-4">
-                    <span class="gad-label">Attachment of AR</span>
-                    @if ($report->ar_attachment)
-                    <a class="ms-1" target="_blank" href="{{ route('gad.attachment', ['path' => $report->ar_attachment]) }}" style="font-size:11px"><i class="bi bi-paperclip"></i> View AR</a>
+                    <span class="gad-label">Attached GPB Plan</span>
+                    @if ($report->gpbPlan)
+                    <a class="ms-1" target="_blank" href="{{ route('plan-budget.show', $report->gpbPlan->id) }}" style="font-size:11px"><i class="bi bi-link-45deg"></i> GPB FY {{ $report->gpbPlan->year }} ({{ $report->gpbPlan->status }})</a>
+                    @if ($this->canEdit())
+                    <a href="#" class="ms-1" style="font-size:11px" wire:click.prevent="openGpb">Change</a>
+                    <a href="#" class="ms-1 text-danger" style="font-size:11px" wire:click.prevent="detachGpb" wire:confirm="Detach this GPB Plan?">Detach</a>
+                    @endif
                     @elseif ($this->canEdit())
-                    <a href="#" class="ms-1 fst-italic text-danger" style="font-size:11px" wire:click.prevent="$set('showAr', true)">Click here to attach AR</a>
+                    <a href="#" class="ms-1 fst-italic text-danger" style="font-size:11px" wire:click.prevent="openGpb">Click here to attach GPB Plan</a>
                     @else
-                    <span class="ms-1 text-muted fst-italic" style="font-size:11px">No AR Attached</span>
+                    <span class="ms-1 text-muted fst-italic" style="font-size:11px">No GPB Plan Attached</span>
                     @endif
                 </div>
             </div>
@@ -501,17 +505,22 @@
     </div>
     @endif
 
-    {{-- Attach AR modal --}}
+    {{-- Link to GPB Plan modal --}}
     @if ($showAr)
     <div class="gad-modal-backdrop">
         <div class="gad-modal">
-            <div class="gad-modal-head">ATTACH AR <button class="x" wire:click="$set('showAr', false)">&times;</button></div>
+            <div class="gad-modal-head">ATTACH TO GPB PLAN <button class="x" wire:click="$set('showAr', false)">&times;</button></div>
             <div class="gad-modal-body">
-                <input type="file" class="form-control form-control-sm mb-1" wire:model="arFile" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
-                @error('arFile') <div class="error-text">{{ $message }}</div> @enderror
-                <div wire:loading wire:target="arFile" class="error-text">Uploading...</div>
+                <label class="gad-label mb-1">Select GPB Plan</label>
+                <select class="gad-select w-100 mb-2" wire:model="selectedGpbId">
+                    <option value="">-- None / Unlinked --</option>
+                    @foreach ($availablePlans as $gp)
+                    <option value="{{ $gp->id }}">GPB FY {{ $gp->year }} - {{ $gp->status }}</option>
+                    @endforeach
+                </select>
+                @error('selectedGpbId') <div class="error-text">{{ $message }}</div> @enderror
                 <div class="text-end mt-3">
-                    <button class="btn-xs save lg" wire:click="saveAr" wire:loading.attr="disabled" wire:target="saveAr,arFile"><i class="bi bi-floppy"></i> Save</button>
+                    <button class="btn-xs save lg" wire:click="saveGpb" wire:loading.attr="disabled" wire:target="saveGpb"><i class="bi bi-floppy"></i> Save</button>
                 </div>
             </div>
         </div>

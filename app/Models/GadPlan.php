@@ -64,7 +64,12 @@ class GadPlan extends Model
         return GadAccomplishment::query()
             ->when(
                 $this->department_id !== null,
-                fn ($q) => $q->where('department_id', $this->department_id),
+                fn ($q) => $q->where(function ($sub) {
+                    $sub->where('department_id', $this->department_id)
+                        ->orWhere(function ($inner) {
+                            $inner->whereNull('department_id')->where('created_by', $this->created_by);
+                        });
+                }),
                 fn ($q) => $q->where('created_by', $this->created_by)
             )
             ->orderByDesc('year')

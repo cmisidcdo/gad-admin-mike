@@ -91,15 +91,15 @@
                         @if ($plan->accomplishmentReport)
                         <div class="mb-2">
                             <a class="attach-chip" target="_blank" href="{{ route('accomplishment.show', $plan->accomplishmentReport->id) }}"><i class="bi bi-eye me-1"></i>AR FY {{ $plan->accomplishmentReport->year }}</a>
+                            @if ($plan->status === 'Encoding process' || $isAdmin)
                             <button type="button" class="btn-xs update" title="Change AR" wire:click="openAttach({{ $plan->id }})"><i class="bi bi-pencil-fill"></i></button>
                             <button type="button" class="btn-xs delete" title="Detach AR" wire:click="detachAr({{ $plan->id }})" wire:confirm="Detach this Accomplishment Report from the plan?"><i class="bi bi-x-lg"></i></button>
+                            @endif
                         </div>
-                        @elseif ($plan->accomplishment_report)
-                        <a class="attach-chip mb-2" target="_blank" href="{{ route('gad.attachment', ['path' => $plan->accomplishment_report]) }}"><i class="bi bi-eye me-1"></i>Accomplishment Report</a>
-                        @elseif ($plan->ar_attachment)
-                        <a class="attach-chip mb-2" target="_blank" href="{{ route('gad.attachment', ['path' => $plan->ar_attachment]) }}"><i class="bi bi-paperclip me-1"></i>AR attached</a>
-                        @else
+                        @elseif ($plan->status === 'Encoding process' || $isAdmin)
                         <button type="button" class="attach-chip mb-2" style="background:#fff" wire:click="openAttach({{ $plan->id }})"><i class="bi bi-link-45deg me-1"></i>Click here to attach AR</button>
+                        @else
+                        <div class="text-muted fst-italic mb-2" style="font-size:10px">No AR Attached</div>
                         @endif
 
                         @if ($plan->reviewer_attachment)
@@ -267,7 +267,7 @@
                 </select>
                 @error('selectedArId') <div class="error-text mb-2">{{ $message }}</div> @enderror
                 @if ($availableReports->isEmpty())
-                <div class="text-danger mb-2" style="font-size:11px">No Accomplishment Report created for this office yet. Create one in the Accomplishment page first.</div>
+                <div class="text-danger mb-2" style="font-size:11px">No Accomplishment Report created for this office yet. <a href="{{ route('accomplishment') }}">Create one in the Accomplishment page</a> first.</div>
                 @endif
                 <div class="text-muted mb-2" style="font-size:11px">Attach AR to Plan and Budget to get the previous GAD Activities and other data.</div>
                 <div class="text-end mt-3">

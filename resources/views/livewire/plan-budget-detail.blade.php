@@ -56,8 +56,6 @@
                     <a href="#" class="ms-1" style="font-size:11px" wire:click.prevent="openAr">Change</a>
                     <a href="#" class="ms-1 text-danger" style="font-size:11px" wire:click.prevent="detachAr" wire:confirm="Detach this Accomplishment Report?">Detach</a>
                     @endif
-                    @elseif ($plan->ar_attachment)
-                    <a class="ms-1" target="_blank" href="{{ route('gad.attachment', ['path' => $plan->ar_attachment]) }}" style="font-size:11px"><i class="bi bi-paperclip"></i> View AR</a>
                     @elseif ($this->canEdit())
                     <a href="#" class="ms-1 fst-italic text-danger" style="font-size:11px" wire:click.prevent="openAr">Click here to attach AR</a>
                     @else
@@ -656,7 +654,7 @@
                 </select>
                 @error('selectedArId') <div class="error-text">{{ $message }}</div> @enderror
                 @if ($availableReports->isEmpty())
-                <div class="text-danger mb-1" style="font-size:11px">No Accomplishment Report created for this office yet. Create one in the Accomplishment page first.</div>
+                <div class="text-danger mb-1" style="font-size:11px">No Accomplishment Report created for this office yet. <a href="{{ route('accomplishment') }}">Create one in the Accomplishment page</a> first.</div>
                 @endif
                 <div class="text-muted" style="font-size:11px">Attach AR to Plan and Budget to get the previous GAD Activities and other data.</div>
                 <div class="text-end mt-3">
