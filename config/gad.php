@@ -7,6 +7,8 @@
 return [
     'focused' => ['Organization-focused', 'Client-focused'],
 
+    'gender_issues' => ['Gender Issue', 'GAD Mandate'],
+
     'ppa_sectors' => ['Social', 'Economic', 'Environmental', 'Infrastructure', 'Institutional'],
 
     'activity_categories' => [

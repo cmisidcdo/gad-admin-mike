@@ -163,7 +163,11 @@ class PlanBudgetDetail extends Component
 
         $this->resetEntry();
         $this->entry['focused'] = in_array($row->focus, config('gad.focused'), true) ? $row->focus : '';
-        $this->entry['gender_issue'] = (string) $row->gender_issue;
+        if (in_array($row->gender_issue, config('gad.gender_issues'), true)) {
+            $this->entry['gender_issue'] = (string) $row->gender_issue;
+        } else {
+            $this->entry['title_description'] = (string) $row->gender_issue;
+        }
         $this->entry['gad_objective'] = (string) $row->gad_objective;
         $this->entry['lgu_program'] = (string) $row->lgu_program;
         $this->entry['gad_activity'] = (string) $row->gad_activity;
@@ -179,7 +183,7 @@ class PlanBudgetDetail extends Component
         $this->ensureEditable();
         $this->validate([
             'entry.focused' => 'required|in:' . implode(',', config('gad.focused')),
-            'entry.gender_issue' => 'required|string',
+            'entry.gender_issue' => 'required|in:' . implode(',', config('gad.gender_issues')),
             'entry.title_description' => 'required|string',
             'entry.supporting_statistics' => 'nullable|string',
             'entry.statistics_source' => 'nullable|string',

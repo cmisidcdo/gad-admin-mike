@@ -125,9 +125,12 @@
                     </select>
                 </div>
 
-                <div class="figma-gpb-col" style="flex:0 0 130px;">
+                <div class="figma-gpb-col" style="flex:0 0 135px;">
                     <label>Gender Issue or GAD Mandate <span class="req">*</span></label>
-                    <textarea class="gad-input" placeholder="Enter Text..." style="{{ $field('entry.gender_issue') }}" wire:model="entry.gender_issue"></textarea>
+                    <select class="gad-select" style="{{ $field('entry.gender_issue') }}" wire:model="entry.gender_issue">
+                        <option value="">Select...</option>
+                        @foreach ($cfg['gender_issues'] as $o)<option>{{ $o }}</option>@endforeach
+                    </select>
                 </div>
 
                 <div class="figma-gpb-col" style="flex:1 1 160px;">
