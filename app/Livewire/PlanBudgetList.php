@@ -20,6 +20,7 @@ class PlanBudgetList extends Component
     public $filterYear = '';
     public $filterStatus = '';
     public $filterDepartment = '';
+    public $selectedYear = null;
 
     // Add modal
     public $showAdd = false;
@@ -41,9 +42,28 @@ class PlanBudgetList extends Component
     public function updatingFilterStatus() { $this->resetPage(); }
     public function updatingFilterDepartment() { $this->resetPage(); }
 
+    public function selectYear($year)
+    {
+        $this->selectedYear = (int) $year;
+        $this->filterDepartment = '';
+        $this->filterStatus = '';
+        $this->resetPage();
+    }
+
+    public function backToYears()
+    {
+        $this->selectedYear = null;
+        $this->filterDepartment = '';
+        $this->filterStatus = '';
+        $this->resetPage();
+    }
+
     public function openAdd()
     {
         $this->reset(['year', 'totalOfficeBudget']);
+        if ($this->selectedYear) {
+            $this->year = (string) $this->selectedYear;
+        }
         $this->departmentId = auth()->user()->office ?? '';
         $this->resetValidation();
         $this->showAdd = true;
@@ -69,6 +89,20 @@ class PlanBudgetList extends Component
         $deptId = (int) auth()->user()->user_role_id === 1
             ? $this->departmentId
             : (auth()->user()->office ?? null);
+
+        if ((int) auth()->user()->user_role_id !== 1) {
+            $alreadyExists = GadPlan::where('year', $this->year)
+                ->where(function ($q) use ($deptId) {
+                    $q->where('department_id', $deptId)
+                      ->orWhere('created_by', auth()->id());
+                })
+                ->exists();
+
+            if ($alreadyExists) {
+                $this->addError('year', 'A GAD Plan for FY ' . $this->year . ' already exists for your office.');
+                return;
+            }
+        }
 
         $plan = GadPlan::create([
             'year' => $this->year,
@@ -207,21 +241,46 @@ class PlanBudgetList extends Component
         $user = auth()->user();
         $isAdmin = (int) $user->user_role_id === 1;
 
-        $plans = GadPlan::with(['attributedPrograms', 'department', 'accomplishmentReport'])
-            ->when(!$isAdmin, function ($q) use ($user) {
-                $q->where(function ($sub) use ($user) {
-                    $sub->where('department_id', $user->office)
-                        ->orWhere('created_by', $user->id);
-                });
-            })
-            ->when($isAdmin && $this->filterDepartment, fn ($q) => $q->where('department_id', $this->filterDepartment))
-            ->when($this->filterYear, fn ($q) => $q->where('year', $this->filterYear))
-            ->when($this->filterStatus, fn ($q) => $q->where('status', $this->filterStatus))
-            ->latest('id')
-            ->paginate(10);
+        $yearSummaries = collect();
+        if ($isAdmin && !$this->selectedYear) {
+            $allPlans = GadPlan::with(['entries', 'attributedPrograms'])
+                ->when($this->filterYear, fn ($q) => $q->where('year', $this->filterYear))
+                ->orderByDesc('year')
+                ->get();
+
+            $yearSummaries = $allPlans->groupBy('year')->map(function ($group, $yr) {
+                $totalOffice = $group->sum(fn ($p) => (float) $p->total_office_budget);
+                $totalGad = $group->sum(fn ($p) => (float) $p->total_gad_budget);
+                return (object) [
+                    'year' => (int) $yr,
+                    'office_count' => $group->count(),
+                    'total_office_budget' => $totalOffice,
+                    'total_gad_budget' => $totalGad,
+                    'gad_percentage' => $totalOffice > 0 ? ($totalGad / $totalOffice) * 100 : 0,
+                    'status_counts' => $group->countBy('status')->all(),
+                ];
+            })->sortByDesc('year')->values();
+
+            $plans = collect();
+        } else {
+            $plans = GadPlan::with(['attributedPrograms', 'department', 'accomplishmentReport'])
+                ->when(!$isAdmin, function ($q) use ($user) {
+                    $q->where(function ($sub) use ($user) {
+                        $sub->where('department_id', $user->office)
+                            ->orWhere('created_by', $user->id);
+                    });
+                })
+                ->when($isAdmin && $this->selectedYear, fn ($q) => $q->where('year', $this->selectedYear))
+                ->when($isAdmin && $this->filterDepartment, fn ($q) => $q->where('department_id', $this->filterDepartment))
+                ->when(!$isAdmin && $this->filterYear, fn ($q) => $q->where('year', $this->filterYear))
+                ->when($this->filterStatus, fn ($q) => $q->where('status', $this->filterStatus))
+                ->latest('id')
+                ->paginate(10);
+        }
 
         return view('livewire.plan-budget-list', [
             'plans' => $plans,
+            'yearSummaries' => $yearSummaries,
             'years' => range((int) date('Y') + 1, 2020),
             'statuses' => GadPlan::STATUSES,
             'trackPlan' => $this->trackId ? GadPlan::with('statusLogs')->find($this->trackId) : null,

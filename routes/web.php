@@ -69,18 +69,12 @@ Route::group(['middleware' => 'auth'], function () {
         return view('plan-budget.show', compact('plan'));
     })->name('plan-budget.show');
     Route::get('/plan-budget/{plan}/print', function (\App\Models\GadPlan $plan) {
-        $user = auth()->user();
-        if ((int)$user->user_role_id !== 1 && $plan->department_id !== $user->office && $plan->created_by !== $user->id) {
-            abort(403, 'Unauthorized access to this office plan report.');
-        }
+        abort_unless((int) auth()->user()->user_role_id === 1, 403, 'Only GAD/CPDO admin users can print this report.');
         $plan->load(['entries', 'attributedPrograms', 'department', 'creator']);
         return view('plan-budget.print', compact('plan'));
     })->name('plan-budget.print');
     Route::get('/plan-budget/{plan}/excel', function (\App\Models\GadPlan $plan) {
-        $user = auth()->user();
-        if ((int)$user->user_role_id !== 1 && $plan->department_id !== $user->office && $plan->created_by !== $user->id) {
-            abort(403, 'Unauthorized access to this office plan export.');
-        }
+        abort_unless((int) auth()->user()->user_role_id === 1, 403, 'Only GAD/CPDO admin users can download this report.');
         return \App\Services\GadExcelExportService::exportPlan($plan);
     })->name('plan-budget.excel');
 
@@ -94,20 +88,81 @@ Route::group(['middleware' => 'auth'], function () {
         return view('accomplishment.show', compact('report'));
     })->name('accomplishment.show');
     Route::get('/accomplishment/{report}/print', function (\App\Models\GadAccomplishment $report) {
-        $user = auth()->user();
-        if ((int)$user->user_role_id !== 1 && $report->department_id !== $user->office && $report->created_by !== $user->id) {
-            abort(403, 'Unauthorized access to this office accomplishment report.');
-        }
+        abort_unless((int) auth()->user()->user_role_id === 1, 403, 'Only GAD/CPDO admin users can print this report.');
         $report->load(['entries', 'attributedPrograms', 'department', 'creator']);
         return view('accomplishment.print', compact('report'));
     })->name('accomplishment.print');
     Route::get('/accomplishment/{report}/excel', function (\App\Models\GadAccomplishment $report) {
-        $user = auth()->user();
-        if ((int)$user->user_role_id !== 1 && $report->department_id !== $user->office && $report->created_by !== $user->id) {
-            abort(403, 'Unauthorized access to this office accomplishment report export.');
-        }
+        abort_unless((int) auth()->user()->user_role_id === 1, 403, 'Only GAD/CPDO admin users can download this report.');
         return \App\Services\GadExcelExportService::exportAccomplishment($report);
     })->name('accomplishment.excel');
+
+    // GAD Attachment Upload (standard multipart POST so it works reliably behind proxies/subdirectories & with XML .xls)
+    Route::post('/plan-budget/{plan}/attach', function (\Illuminate\Http\Request $request, \App\Models\GadPlan $plan) {
+        $user = auth()->user();
+        $isAdmin = (int) $user->user_role_id === 1;
+        if (!$isAdmin && $plan->department_id !== $user->office && $plan->created_by !== $user->id) {
+            abort(403, 'Unauthorized access.');
+        }
+        if (!$isAdmin && $plan->status !== 'Encoding process') {
+            abort(403, 'Editing is locked.');
+        }
+
+        $request->validate([
+            'attach_type' => 'required|in:entry,attributed',
+            'attach_id' => 'required|integer',
+            'file' => 'required|file|max:' . config('gad.upload_max_kb', 10240),
+        ]);
+
+        $uploaded = $request->file('file');
+        $ext = strtolower($uploaded->getClientOriginalExtension());
+        if (!in_array($ext, ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'xls', 'xlsx', 'csv'], true)) {
+            return redirect()->back()->with('error', 'Unsupported file type. Allowed: PDF, Word, Excel, CSV, JPG, PNG.');
+        }
+
+        $row = $request->input('attach_type') === 'entry'
+            ? $plan->entries()->findOrFail($request->input('attach_id'))
+            : $plan->attributedPrograms()->findOrFail($request->input('attach_id'));
+
+        $safeBase = preg_replace('/[^A-Za-z0-9._-]/', '_', pathinfo($uploaded->getClientOriginalName(), PATHINFO_FILENAME));
+        $filename = time() . '_' . ($safeBase ?: 'attachment') . '.' . $ext;
+        $row->update(['attachment' => $uploaded->storeAs('gad-plans/' . $plan->id, $filename, 'public')]);
+
+        return redirect()->back()->with('message', 'File attached successfully.');
+    })->name('plan-budget.attach');
+
+    Route::post('/accomplishment/{report}/attach', function (\Illuminate\Http\Request $request, \App\Models\GadAccomplishment $report) {
+        $user = auth()->user();
+        $isAdmin = (int) $user->user_role_id === 1;
+        if (!$isAdmin && $report->department_id !== $user->office && $report->created_by !== $user->id) {
+            abort(403, 'Unauthorized access.');
+        }
+        if (!$isAdmin && $report->status !== 'Encoding process') {
+            abort(403, 'Editing is locked.');
+        }
+
+        $request->validate([
+            'attach_type' => 'required|in:entry,attributed',
+            'attach_id' => 'required|integer',
+            'file' => 'required|file|max:' . config('gad.upload_max_kb', 10240),
+        ]);
+
+        $uploaded = $request->file('file');
+        $ext = strtolower($uploaded->getClientOriginalExtension());
+        if (!in_array($ext, ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'xls', 'xlsx', 'csv'], true)) {
+            return redirect()->back()->with('error', 'Unsupported file type. Allowed: PDF, Word, Excel, CSV, JPG, PNG.');
+        }
+
+        $row = $request->input('attach_type') === 'entry'
+            ? $report->entries()->findOrFail($request->input('attach_id'))
+            : $report->attributedPrograms()->findOrFail($request->input('attach_id'));
+
+        $safeBase = preg_replace('/[^A-Za-z0-9._-]/', '_', pathinfo($uploaded->getClientOriginalName(), PATHINFO_FILENAME));
+        $filename = time() . '_' . ($safeBase ?: 'attachment') . '.' . $ext;
+        $row->update(['attachment' => $uploaded->storeAs('gad-accomplishments/' . $report->id, $filename, 'public')]);
+
+        return redirect()->back()->with('message', 'File attached successfully.');
+    })->name('accomplishment.attach');
 
     // GAD Attachment Viewer (serves directly from storage/app/public without needing public/storage symlink)
     Route::get('/gad-attachment/{path}', function (string $path) {
@@ -122,7 +177,26 @@ Route::group(['middleware' => 'auth'], function () {
             abort(404);
         }
 
-        return response()->file($disk->path($path));
+        $fullPath = $disk->path($path);
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+        $inlineExts = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
+
+        if (in_array($ext, $inlineExts, true)) {
+            return response()->file($fullPath);
+        }
+
+        $downloadName = basename($fullPath);
+        $headers = [];
+
+        // Handle Excel SpreadsheetML files (including any previously saved with .xml extension)
+        if ($ext === 'xls' || ($ext === 'xml' && str_contains((string) file_get_contents($fullPath, false, null, 0, 256), 'Excel.Sheet'))) {
+            if ($ext === 'xml') {
+                $downloadName = preg_replace('/\.xml$/i', '.xls', $downloadName);
+            }
+            $headers['Content-Type'] = 'application/vnd.ms-excel';
+        }
+
+        return response()->download($fullPath, $downloadName, $headers);
     })->where('path', '.*')->name('gad.attachment');
 });
 

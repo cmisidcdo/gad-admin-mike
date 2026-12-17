@@ -1,6 +1,12 @@
 <div>
     <div class="gad-card">
-        <div class="gad-title">Office GAD Accomplishment Report</div>
+        <div class="gad-title">
+            @if ($isAdmin && $selectedYear)
+                Office GAD Accomplishment Report — FY {{ $selectedYear }}
+            @else
+                Office GAD Accomplishment Report
+            @endif
+        </div>
 
         @if (session()->has('message'))
         <div class="alert alert-success py-1 px-2 mb-2" style="font-size:11px">{{ session('message') }}</div>
@@ -8,7 +14,18 @@
 
         <div class="d-flex justify-content-between align-items-start mb-3">
             <div class="d-flex gap-3 align-items-center flex-wrap">
-                @if ($isAdmin)
+                @if ($isAdmin && !$selectedYear)
+                <div>
+                    <span class="gad-label">Year</span>
+                    <select class="gad-select" wire:model.live="filterYear">
+                        <option value="">All Years</option>
+                        @foreach ($years as $y)
+                        <option value="{{ $y }}">FY {{ $y }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @elseif ($isAdmin && $selectedYear)
+                <button type="button" class="btn-gad-back" wire:click="backToYears"><i class="bi bi-arrow-left"></i> Back to Years</button>
                 <div>
                     <span class="gad-label">Office / Dept</span>
                     <select class="gad-select" style="max-width: 260px;" wire:model.live="filterDepartment">
@@ -18,12 +35,20 @@
                         @endforeach
                     </select>
                 </div>
+                <div>
+                    <span class="gad-label">Status</span>
+                    <select class="gad-select" wire:model.live="filterStatus">
+                        <option value="">All</option>
+                        @foreach ($statuses as $s)
+                        <option value="{{ $s }}">{{ $s }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 @else
                 <div class="d-flex align-items-center">
                     <span class="gad-label">My Office</span>
                     <span class="gad-select bg-light fw-bold text-primary">{{ auth()->user()->department->department_name ?? auth()->user()->office ?? 'Unassigned Office' }}</span>
                 </div>
-                @endif
                 <div>
                     <span class="gad-label">Year</span>
                     <select class="gad-select" wire:model.live="filterYear">
@@ -42,10 +67,62 @@
                         @endforeach
                     </select>
                 </div>
+                @endif
             </div>
             <button type="button" class="btn-gad-add" wire:click="openAdd"><i class="bi bi-journal-plus me-1"></i>ADD</button>
         </div>
 
+        @if ($isAdmin && !$selectedYear)
+        <div class="gad-table-wrapper">
+        <table class="gad-table">
+            <thead>
+                <tr>
+                    <th style="width:14%">Fiscal Year</th>
+                    <th style="width:16%">Offices</th>
+                    <th style="width:32%">Combined Budget &amp; Expenditure</th>
+                    <th style="width:26%">Status Summary</th>
+                    <th style="width:12%">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($yearSummaries as $ys)
+                <tr>
+                    <td class="text-center fw-bold" style="font-size:14px; color: var(--gad-navy);">FY {{ $ys->year }}</td>
+                    <td class="text-center fw-bold">
+                        <span class="badge bg-light text-primary border px-2 py-1" style="font-size:11.5px;">
+                            <i class="bi bi-buildings me-1"></i>{{ $ys->office_count }} {{ Str::plural('Office', $ys->office_count) }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="fw-bold">Total Office Budget:</div>
+                        <div>Php {{ number_format($ys->total_office_budget, 2) }}</div>
+                        <hr class="my-2">
+                        <div class="fw-bold">Total GAD Expenditure:</div>
+                        <div class="budget-red">Php {{ number_format($ys->total_gad_expenditure, 2) }} ({{ number_format($ys->gad_percentage, 3) }}%)</div>
+                    </td>
+                    <td>
+                        @foreach ($ys->status_counts as $st => $cnt)
+                        <div class="mb-1">
+                            <span class="status-pill {{ $st === 'Endorsed to DILG' ? 'endorsed' : '' }}">{{ $st }}</span>
+                            <span class="ms-1 fw-bold" style="font-size:11px;">({{ $cnt }})</span>
+                        </div>
+                        @endforeach
+                    </td>
+                    <td class="text-center">
+                        <button type="button" class="btn-xs view" wire:click="selectYear({{ $ys->year }})">
+                            <i class="bi bi-buildings-fill me-1"></i>View Offices
+                        </button>
+                    </td>
+                </tr>
+                @empty
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-4">No accomplishment reports found.</td>
+                </tr>
+                @endforelse
+            </tbody>
+        </table>
+        </div>
+        @else
         <div class="gad-table-wrapper">
         <table class="gad-table">
             <thead>
@@ -111,8 +188,10 @@
                     </td>
                     <td class="text-center">
                         <a href="{{ route('accomplishment.show', $report->id) }}" class="btn-xs view mb-1 text-decoration-none"><i class="bi bi-eye-fill"></i>View</a><br>
+                        @if ($isAdmin)
                         <a href="{{ route('accomplishment.print', $report->id) }}" target="_blank" class="btn-xs print mb-1 text-decoration-none" style="background:#831843;" title="Print Report"><i class="bi bi-printer-fill"></i>Print</a><br>
                         <a href="{{ route('accomplishment.excel', $report->id) }}" class="btn-xs print mb-1 text-decoration-none" style="background:#16a34a;" title="Export Excel"><i class="bi bi-file-earmark-spreadsheet"></i>Excel</a><br>
+                        @endif
                         <button type="button" class="btn-xs track mb-1" wire:click="track({{ $report->id }})"><i class="bi bi-geo-alt-fill"></i>Track</button><br>
                         @if ((int) auth()->user()->user_role_id === 1)
                         <button type="button" class="btn-xs update mb-1" wire:click="openStatus({{ $report->id }})"><i class="bi bi-arrow-repeat"></i>Status</button><br>
@@ -147,6 +226,7 @@
                 @endif
             </div>
         </div>
+        @endif
     </div>
 
     {{-- Add: Primary Information --}}

@@ -1,8 +1,8 @@
 <div>
     @php
     $statusClass = match($plan->status) {
-        'Returned to Office' => 'returned',
-        'Submitted to CPDO' => 'submitted',
+        'Returned to Office', 'Rejected' => 'returned',
+        'Submitted to GAD Office', 'Submitted to CPDO' => 'submitted',
         'Endorsed to DILG' => 'endorsed',
         default => '',
     };
@@ -11,12 +11,20 @@
     @endphp
 
     <div class="gad-card">
+        @if (session()->has('message'))
+        <div class="alert alert-success py-1 px-2 mb-2" style="font-size:11.5px">{{ session('message') }}</div>
+        @endif
+        @if (session()->has('error'))
+        <div class="alert alert-danger py-1 px-2 mb-2" style="font-size:11.5px">{{ session('error') }}</div>
+        @endif
         <div class="d-flex justify-content-between align-items-start mb-2">
             <div>
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <a href="{{ route('plan-budget') }}" class="btn-gad-back"><i class="bi bi-arrow-left"></i> Back</a>
+                    @if ((int) auth()->user()->user_role_id === 1)
                     <a href="{{ route('plan-budget.print', $plan->id) }}" target="_blank" class="btn-gad-print"><i class="bi bi-printer-fill"></i> Printable Report</a>
                     <a href="{{ route('plan-budget.excel', $plan->id) }}" class="btn-gad-excel"><i class="bi bi-file-earmark-spreadsheet-fill"></i> Download Excel</a>
+                    @endif
                 </div>
                 <div class="gad-title plain mb-2">
                     GAD Plan and Budget FY {{ $plan->year }}
@@ -62,6 +70,18 @@
                     <span class="ms-1 text-muted fst-italic" style="font-size:11px">No AR Attached</span>
                     @endif
                 </div>
+                @if ($plan->status === 'Encoding process')
+                <div class="mt-3">
+                    <button type="button"
+                        class="btn btn-sm btn-primary fw-semibold"
+                        style="font-size:12px; padding:5px 14px; border-radius:6px;"
+                        wire:click="submitForReview"
+                        wire:confirm="Are you sure you want to submit this GAD Plan to the GAD Office for review? Once submitted, you will no longer be able to add or update entries."
+                        wire:loading.attr="disabled">
+                        <i class="bi bi-send-check-fill me-1"></i> Submit to GAD for Review
+                    </button>
+                </div>
+                @endif
             </div>
         </div>
 
@@ -629,14 +649,18 @@
     @if ($attachId)
     <div class="gad-modal-backdrop">
         <div class="gad-modal">
-            <div class="gad-modal-head">ATTACH FILE <button class="x" wire:click="$set('attachId', null)">&times;</button></div>
+            <div class="gad-modal-head">ATTACH FILE <button type="button" class="x" wire:click="$set('attachId', null)">&times;</button></div>
             <div class="gad-modal-body">
-                <input type="file" class="form-control form-control-sm mb-1" wire:model="file">
-                @error('file') <div class="error-text">{{ $message }}</div> @enderror
-                <div wire:loading wire:target="file" class="error-text">Uploading...</div>
-                <div class="text-end mt-3">
-                    <button class="btn-xs save lg" wire:click="saveAttach" wire:loading.attr="disabled" wire:target="saveAttach,file"><i class="bi bi-floppy"></i> Save</button>
-                </div>
+                <form method="POST" action="{{ route('plan-budget.attach', $plan->id) }}" enctype="multipart/form-data">
+                    @csrf
+                    <input type="hidden" name="attach_type" value="{{ $attachType }}">
+                    <input type="hidden" name="attach_id" value="{{ $attachId }}">
+                    <input type="file" name="file" class="form-control form-control-sm mb-1" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xls,.xlsx,.csv" required>
+                    <div class="text-muted" style="font-size:11px">Allowed: PDF, Word, Excel (.xls, .xlsx), CSV, JPG, PNG (max 10MB).</div>
+                    <div class="text-end mt-3">
+                        <button type="submit" class="btn-xs save lg"><i class="bi bi-floppy"></i> Save</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

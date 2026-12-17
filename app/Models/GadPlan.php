@@ -11,8 +11,10 @@ class GadPlan extends Model
 
     public const STATUSES = [
         'Encoding process',
+        'Submitted to GAD Office',
         'Submitted to CPDO',
         'Returned to Office',
+        'Rejected',
         'Endorsed to DILG',
     ];
 
@@ -86,6 +88,7 @@ class GadPlan extends Model
             ->update(['attached_to_gpb_id' => null]);
 
         $report->update(['attached_to_gpb_id' => $this->id]);
+        $report->syncFromGpbPlan();
     }
 
     public function detachReport(): void

@@ -21,6 +21,7 @@ class AccomplishmentList extends Component
     public $filterYear = '';
     public $filterStatus = '';
     public $filterDepartment = '';
+    public $selectedYear = null;
 
     // Add modal
     public $showAdd = false;
@@ -49,9 +50,28 @@ class AccomplishmentList extends Component
     public function updatingFilterStatus() { $this->resetPage(); }
     public function updatingFilterDepartment() { $this->resetPage(); }
 
+    public function selectYear($year)
+    {
+        $this->selectedYear = (int) $year;
+        $this->filterDepartment = '';
+        $this->filterStatus = '';
+        $this->resetPage();
+    }
+
+    public function backToYears()
+    {
+        $this->selectedYear = null;
+        $this->filterDepartment = '';
+        $this->filterStatus = '';
+        $this->resetPage();
+    }
+
     public function openAdd()
     {
         $this->reset(['year', 'totalOfficeBudget']);
+        if ($this->selectedYear) {
+            $this->year = (string) $this->selectedYear;
+        }
         $this->departmentId = auth()->user()->office ?? '';
         $this->resetValidation();
         $this->showAdd = true;
@@ -129,8 +149,11 @@ class AccomplishmentList extends Component
     {
         $ar = GadAccomplishment::findOrFail($this->attachReportId);
         $ar->update(['attached_to_gpb_id' => $this->selectedGpbId ?: null]);
+        if ($this->selectedGpbId) {
+            $ar->syncFromGpbPlan();
+        }
         $this->attachLinkModal = false;
-        session()->flash('message', 'Linked GPB plan updated.');
+        session()->flash('message', 'Linked GPB plan updated and entries synced.');
     }
 
     /* Admin actions */
@@ -185,21 +208,46 @@ class AccomplishmentList extends Component
         $user = auth()->user();
         $isAdmin = (int) $user->user_role_id === 1;
 
-        $reports = GadAccomplishment::with(['attributedPrograms', 'gpbPlan', 'department'])
-            ->when(!$isAdmin, function ($q) use ($user) {
-                $q->where(function ($sub) use ($user) {
-                    $sub->where('department_id', $user->office)
-                        ->orWhere('created_by', $user->id);
-                });
-            })
-            ->when($isAdmin && $this->filterDepartment, fn ($q) => $q->where('department_id', $this->filterDepartment))
-            ->when($this->filterYear, fn ($q) => $q->where('year', $this->filterYear))
-            ->when($this->filterStatus, fn ($q) => $q->where('status', $this->filterStatus))
-            ->latest('id')
-            ->paginate(10);
+        $yearSummaries = collect();
+        if ($isAdmin && !$this->selectedYear) {
+            $allReports = GadAccomplishment::with(['entries', 'attributedPrograms'])
+                ->when($this->filterYear, fn ($q) => $q->where('year', $this->filterYear))
+                ->orderByDesc('year')
+                ->get();
+
+            $yearSummaries = $allReports->groupBy('year')->map(function ($group, $yr) {
+                $totalOffice = $group->sum(fn ($r) => (float) $r->total_office_budget);
+                $totalGad = $group->sum(fn ($r) => (float) $r->total_gad_expenditure);
+                return (object) [
+                    'year' => (int) $yr,
+                    'office_count' => $group->count(),
+                    'total_office_budget' => $totalOffice,
+                    'total_gad_expenditure' => $totalGad,
+                    'gad_percentage' => $totalOffice > 0 ? ($totalGad / $totalOffice) * 100 : 0,
+                    'status_counts' => $group->countBy('status')->all(),
+                ];
+            })->sortByDesc('year')->values();
+
+            $reports = collect();
+        } else {
+            $reports = GadAccomplishment::with(['attributedPrograms', 'gpbPlan', 'department'])
+                ->when(!$isAdmin, function ($q) use ($user) {
+                    $q->where(function ($sub) use ($user) {
+                        $sub->where('department_id', $user->office)
+                            ->orWhere('created_by', $user->id);
+                    });
+                })
+                ->when($isAdmin && $this->selectedYear, fn ($q) => $q->where('year', $this->selectedYear))
+                ->when($isAdmin && $this->filterDepartment, fn ($q) => $q->where('department_id', $this->filterDepartment))
+                ->when(!$isAdmin && $this->filterYear, fn ($q) => $q->where('year', $this->filterYear))
+                ->when($this->filterStatus, fn ($q) => $q->where('status', $this->filterStatus))
+                ->latest('id')
+                ->paginate(10);
+        }
 
         return view('livewire.accomplishment-list', [
             'reports' => $reports,
+            'yearSummaries' => $yearSummaries,
             'years' => range((int) date('Y') + 1, 2020),
             'statuses' => GadAccomplishment::STATUSES,
             'trackReport' => $this->trackId ? GadAccomplishment::with('statusLogs')->find($this->trackId) : null,

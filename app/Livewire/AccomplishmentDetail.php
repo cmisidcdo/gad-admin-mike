@@ -62,6 +62,9 @@ class AccomplishmentDetail extends Component
         }
 
         $this->report = $report;
+        if ($report->attached_to_gpb_id && $report->entries()->count() === 0 && $report->attributedPrograms()->count() === 0) {
+            $report->syncFromGpbPlan();
+        }
         $this->officeBudget = $report->total_office_budget;
         $this->resetEntry();
         $this->resetAttr();
@@ -149,7 +152,17 @@ class AccomplishmentDetail extends Component
             'selectedGpbId' => 'nullable|integer|exists:gad_plans,id',
         ]);
         $this->report->update(['attached_to_gpb_id' => $this->selectedGpbId ?: null]);
+        if ($this->selectedGpbId) {
+            $this->report->syncFromGpbPlan();
+        }
         $this->reset(['selectedGpbId', 'showAr']);
+        $this->refreshReport();
+    }
+
+    public function syncFromGpb()
+    {
+        $this->ensureEditable();
+        $this->report->syncFromGpbPlan();
         $this->refreshReport();
     }
 
@@ -166,7 +179,7 @@ class AccomplishmentDetail extends Component
         $this->ensureEditable();
         $this->validate([
             'entry.focus' => 'nullable|string',
-            'entry.gender_issue' => 'required|string',
+            'entry.gender_issue' => 'required|in:' . implode(',', config('gad.gender_issues')),
             'entry.gad_objective' => 'required|string',
             'entry.lgu_program' => 'required|string',
             'entry.gad_activity' => 'required|string',

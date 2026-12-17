@@ -113,6 +113,37 @@ class PlanBudgetDetail extends Component
         return (int) auth()->user()->user_role_id === 1 || $this->plan->status === 'Encoding process';
     }
 
+    public function submitForReview()
+    {
+        $this->ensureEditable();
+
+        if ($this->plan->status !== 'Encoding process') {
+            return;
+        }
+
+        if ($this->plan->entries()->count() === 0 && $this->plan->attributedPrograms()->count() === 0) {
+            session()->flash('error', 'Please add at least one GAD activity or attributed program before submitting for review.');
+            return;
+        }
+
+        $this->plan->update([
+            'status' => 'Submitted to GAD Office',
+            'status_date' => now(),
+            'status_remarks' => 'Submitted to GAD Office for review.',
+        ]);
+
+        \App\Models\GadPlanStatusLog::create([
+            'gad_plan_id' => $this->plan->id,
+            'status' => 'Submitted to GAD Office',
+            'remarks' => 'Submitted to GAD Office for review.',
+            'changed_by' => auth()->id(),
+        ]);
+
+        $this->editingBudget = false;
+        $this->refreshPlan();
+        session()->flash('message', 'GAD Plan has been submitted to the GAD Office for review.');
+    }
+
     /* ---------- office budget ---------- */
 
     public function saveBudget()
